@@ -40,6 +40,7 @@ export const ORDER = [
   'episode-log',
   'auth-card',
   'segmented',
+  'resource-picker',
   'tabs',
   'breadcrumbs',
   'menu',

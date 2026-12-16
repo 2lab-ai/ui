@@ -59,6 +59,7 @@ export * from './components/meter';
 export * from './components/model-picker';
 export * from './components/mood';
 export * from './components/mood-hud';
+export * from './components/resource-picker';
 export * from './components/segmented';
 export * from './components/setting-row';
 export * from './components/settings-nav';
