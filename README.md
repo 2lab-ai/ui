@@ -63,6 +63,7 @@ Primitives — the building blocks the dashboard shares, in the same tone and mo
 
 | Primitive | Tag | What it does |
 |---|---|---|
+| Resource Picker | `<ui-resource-picker>` | Find one person, destination or role by name, details or group. Arrow keys move the selection. The host confirms the change. |
 | Segmented | `<ui-segmented>` | One choice among a few (period, view) on a raised chip that slides — radiogroup, roving arrows |
 | Tabs | `<ui-tabs>` | Tab list over host-slotted panels; an ink underline glides to the selected tab |
 | Menu | `<ui-menu>` | Menu anchored to a trigger: items, radios, checkboxes, typeahead, origin-aware pop in and out |

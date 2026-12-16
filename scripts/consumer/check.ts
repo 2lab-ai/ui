@@ -82,6 +82,7 @@ import type { ModelPickerData } from '@2lab.ai/ui/model-picker';
 import { UiModelPicker } from '@2lab.ai/ui/model-picker';
 import { createMoodReader, type MoodReading, moodShakeOf, UiMood } from '@2lab.ai/ui/mood';
 import { moodHudTargetText, UiMoodHud } from '@2lab.ai/ui/mood-hud';
+import { type ResourcePickerData, resourcePickerGroups, UiResourcePicker } from '@2lab.ai/ui/resource-picker';
 import { type SegmentedData, segmentedOptions, UiSegmented } from '@2lab.ai/ui/segmented';
 import {
   authCardCss,
@@ -132,6 +133,7 @@ const composer: HTMLElementTagNameMap['ui-agent-steering'] = document.createElem
 const run: AgentTreeData = { nodes: [{ id: 'm', name: 'Main', status: 'running' }], density: 'compact' };
 const agents: HTMLElementTagNameMap['ui-agent-tree'] = document.createElement('ui-agent-tree');
 // Primitives, the icon set and the kit.
+const picker: ResourcePickerData = { label: 'Role', options: [{ value: 'reader', label: 'Reader' }] };
 const seg: SegmentedData = { options: [{ value: 'd', label: 'Day' }], value: 'd' };
 const tabs: TabsData = { tabs: [{ id: 'a', label: 'A' }], value: 'a' };
 const menu: MenuData = { items: [{ kind: 'radio', value: 'a', label: 'A' }] };
@@ -367,6 +369,7 @@ const classes = [
   UiToolCallCard,
   UiToolCallGroup,
   UiSegmented,
+  UiResourcePicker,
   UiTabs,
   UiMenu,
   UiTooltip,
@@ -429,6 +432,7 @@ console.log(
   buildTree(run.nodes).all.length,
   agents.tagName,
   segmentedOptions(seg).length,
+  resourcePickerGroups(picker.options).size,
   tabItems(tabs).length,
   applyMenuSelect(menu.items, 0)[0].checked,
   closed.reason,

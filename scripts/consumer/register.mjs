@@ -1,4 +1,4 @@
-// Runtime smoke test against the installed package: each of the 75 element subpaths registers its element(s); the icon
+// Runtime smoke test against the installed package: each element subpath registers its element(s); the icon
 // set and the kit load and return their strings; the server entry loads (as ESM here — smoke.cjs requires it) and
 // defines no element.
 import { Window } from 'happy-dom';
@@ -27,6 +27,7 @@ const slugs = [
   'tool-call-card',
   'toaster',
   'segmented',
+  'resource-picker',
   'tabs',
   'menu',
   'tooltip',

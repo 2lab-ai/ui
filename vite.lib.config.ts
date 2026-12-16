@@ -16,6 +16,7 @@ const COMPONENTS = [
   'agent-steering',
   'agent-tree',
   'segmented',
+  'resource-picker',
   'tabs',
   'menu',
   'tooltip',
