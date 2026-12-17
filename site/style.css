@@ -919,8 +919,9 @@ ul.plain li {
   .ic-grid + .desc {
     display: none;
   }
-  .ic-tile,
-  .snd-cue {
+  .ic-grid .ic-tile:disabled,
+  .snd-board .snd-cue:disabled {
+    opacity: 1;
     pointer-events: none;
   }
 }

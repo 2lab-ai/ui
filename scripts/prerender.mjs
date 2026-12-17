@@ -16,6 +16,8 @@ document.write(readFileSync(join(out, 'index.html'), 'utf8'));
 await runnerImport(resolve('site/main.ts'), { base, resolve: { alias: { '@2lab.ai/ui': resolve('src') } } });
 
 function save(file) {
+  // The client replaces this markup on startup. Until then, these examples have no action.
+  for (const button of document.querySelectorAll('.ic-grid button, .snd-board button')) button.disabled = true;
   const target = join(out, file);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, `<!doctype html>\n${document.documentElement.outerHTML}\n`);
