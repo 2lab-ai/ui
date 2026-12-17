@@ -907,3 +907,38 @@ ul.plain li {
   background: color-mix(in srgb, var(--s-text) 12%, var(--s-chip));
   box-shadow: inset 0 0 0 1px var(--s-line-2);
 }
+
+/* The reference and its navigation remain usable without the interactive examples. */
+@media (scripting: none) {
+  .top button,
+  .preview,
+  .copy,
+  .thumb,
+  .snd-controls,
+  #snd-hint,
+  .ic-grid + .desc {
+    display: none;
+  }
+  .ic-tile,
+  .snd-cue {
+    pointer-events: none;
+  }
+}
+@media (scripting: none) and (max-width: 900px) {
+  .top nav {
+    display: flex;
+    margin-left: auto;
+  }
+  .top .grow,
+  .top .ver {
+    display: none;
+  }
+  .side {
+    position: static;
+    order: 1;
+    width: auto;
+    height: auto;
+    transform: none;
+    box-shadow: none;
+  }
+}
