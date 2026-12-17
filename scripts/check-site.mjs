@@ -1,13 +1,17 @@
-// Check the published files without executing the site's JavaScript.
+// Check static HTML first, then load the published client to check the interactive controls.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
 
 const base = (process.env.SITE_BASE ?? '/ui/').replace(/\/+$/, '');
 const out = join('site-dist', base);
 const canonical = 'https://www.2lab.ai/ui';
-const window = new Window();
+const window = new Window({
+  url: `https://www.2lab.ai${base}/docs/icons`,
+  settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, disableJavaScriptEvaluation: true },
+});
 const parser = new window.DOMParser();
 const read = (file) => readFileSync(join(out, file), 'utf8');
 const parse = (file) => parser.parseFromString(read(file), 'text/html');
@@ -64,3 +68,30 @@ const listed = Array.from(xml.querySelectorAll('loc'), (loc) => loc.textContent)
 assert.deepEqual(new Set(listed), urls);
 assert.equal(listed.length, urls.size);
 console.log(`check-site: ${titles.size} unique pages, ${listed.length} sitemap entries`);
+
+// Icon and sound examples are a readable reference until the client wires up their actions.
+function checkButtons(doc, selector, disabled) {
+  const buttons = [...doc.querySelectorAll(selector)];
+  assert.ok(buttons.length, `Missing examples for ${selector}`);
+  assert.ok(
+    buttons.every((button) => button.disabled === disabled),
+    `Expected ${selector} disabled=${disabled}`,
+  );
+}
+const icons = '.ic-grid button';
+const cues = '.snd-board button';
+checkButtons(parse('docs/icons.html'), icons, true);
+checkButtons(parse('docs/sound.html'), cues, true);
+
+const { document, location, customElements, HTMLElement, history, MutationObserver } = window;
+Object.assign(globalThis, { window, document, location, customElements, HTMLElement, history, MutationObserver });
+document.write(read('docs/icons.html'));
+const entry = document.querySelector('script[type="module"][src]').getAttribute('src');
+await import(pathToFileURL(join('site-dist', entry)).href);
+checkButtons(document, icons, false);
+document.querySelector(`aside a[href="${base}/docs/sound"]`).click();
+checkButtons(document, cues, false);
+document.querySelector(`aside a[href="${base}/docs/icons"]`).click();
+checkButtons(document, icons, false);
+await window.happyDOM.close();
+console.log('check-site: icon and sound buttons skip Tab in static HTML and work after startup and navigation');
