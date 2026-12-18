@@ -58,6 +58,11 @@ function sizes(): HTMLElement {
   row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;padding:4px 0';
   row.append(
     figure(instrument({ kind: 'radar', theme: 'auto' }, 28, 28), '28 × 28'),
+    figure(
+      instrument({ kind: 'radar', theme: 'auto', glow: '0.25', interaction: 'off', 'idle-scan': 'false' }, 56, 56),
+      '56 × 56',
+      'the dashboard’s empty node tile',
+    ),
     figure(instrument({ kind: 'radar', theme: 'auto' }, 72, 72), '72 × 72'),
     figure(instrument({ kind: 'radar', theme: 'auto' }, 160, 160), '160 × 160'),
     figure(instrument({ kind: 'radar', theme: 'auto' }, 300, 240), '300 × 240', 'telemetry header and footer'),
@@ -99,7 +104,7 @@ export const doc: ComponentDoc = {
   description:
     'Each of the wall’s 32 instrument faces as an element: `gauge`, `radar`, `orbit`, `horizon`, `rings`, `knobs`, `scope`, `seismograph`, `vector`, `mesh`, `spectrum`, `matrix`, `scan`, `sliders`, `pressure`, `vu`, `lamps`, `tuner`, `ladder`, `sequencer`, `waterfall`, `vortex`, `armature`, `atlas`, `eye`, `relay`, `cellular`, `sorting`, `scatter`, `echoes`, `network` and `compact` (the wall’s filler). It is drawn the way the wall draws a panel of that size — bezel, glass, the dial’s side scales, and from 86 × 56 a telemetry header (from 128 × 112 with the reading’s last three seconds, from 152 × 124 a footer). The signals are the instrument’s own, not data. Theme, colours, glow, speed, interaction, idle wave, motion and pause work as on `<ui-greeble>`; `seed` picks its variation. Ported from Greeble Systems by Syntax Labs (MIT).',
   usedIn:
-    'soma-work dashboard: the capacity strip’s other-nodes tile, while no remote node is connected — a 28 px radar beside “연결된 노드 없음”.',
+    'soma-work dashboard: the capacity row’s other-nodes tile while no remote node is connected — a 56 px ink radar (`theme="auto"`, no glow, no reactions) above “연결된 노드 없음”, its module loaded only when the tile is empty.',
   reference: { name: 'Syntax Labs — Greeble Systems', url: 'https://labs.sntx.co/greeble-systems/' },
   group: 'Effects',
   props: [
