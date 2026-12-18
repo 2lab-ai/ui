@@ -104,6 +104,17 @@ context exists only while it is needed and is released after, and reduced motion
 | Mood | `<ui-mood>` | Is the person stuck — reads frustrated, confused or lost from the pointer, presses, scrolling and typing inside it; sets `mood` and `--mood` (0 … 1) so the screen can bring forward what helps. A heuristic of this library's own: the Libraries.dev model and kit are not included (0.49.0) |
 | Mood HUD | `<ui-mood-hud>` | What the mood reader sees — the Libraries.dev cursor HUD on the pointer, for tuning a screen (0.49.0) |
 
+Greeble Systems — [Syntax Labs](https://labs.sntx.co/greeble-systems/)' living instrument wall (MIT), ported whole: the
+engine, its 32 instruments, the eight themes and the Customize panel, on one 2D canvas each, no dependency (0.54.0). A still
+frame is pixel-identical to the original's for the same seed and size. Same Effects contract: no frame off screen, in a
+hidden tab or while paused, a still wall under reduced motion, decorative unless labelled.
+
+| Effect | Tag | What it tells you |
+|---|---|---|
+| Greeble | `<ui-greeble>` | This is the operations room — a wall of gauges, radar, scopes, spectra, waterfalls and 25 more instruments laid out from a seed, behind your own content; hover lights the panels near the pointer, a click runs a calibration line its neighbours echo, an idle wave sweeps it; eight themes or `auto` (Whiteout on dark, Ink and Paper on light) |
+| Greeble Instrument | `<ui-greeble-instrument>` | One of the wall's 32 instruments on its own, from a 28 px status mark to a panel with its telemetry header and footer (`kind="radar"`, `"waterfall"` …) |
+| Greeble Studio | `<ui-greeble-studio>` | How the wall should look — the page's Customize panel (theme and glow; instrument size, large panels, spacing; speed, mouse, idle wave), Shuffle, Undo and Copy code, pointed at a wall with `for` |
+
 Foundations: `@2lab.ai/ui/icons` (a 16-grid, 1.5-stroke `currentColor` SVG set — `icon('gear')` returns an SVG string) and
 `@2lab.ai/ui/ui-kit.css` (light-DOM classes on the same tokens: `.ui-btn` with one ink primary, `.ui-icon-btn`, `.ui-fab` — round, or
 `.is-extended` with a word that `.is-folded` folds away —, `.ui-chip` (`.is-sm`; `.is-toned` with an inline `--ui-tone` for a per-thing colour such as an environment tag — a tag, not a toggle: pressed and hover states stay the plain chip's), `.ui-select-chip` (a native `<select>` read as a label-sized chip,

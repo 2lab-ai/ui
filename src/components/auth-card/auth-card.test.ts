@@ -514,8 +514,12 @@ describe('styles', () => {
     expect(styles).not.toMatch(/\brgba?\(/i);
     expect(styles).toContain('.ac-btn.is-primary { background: var(--ib-text);');
     expect(styles).toContain('min-height: 44px');
-    const known = new Set([...Object.keys(tokens.light), ...Object.keys(tokens.shared), 'ac-width']);
+    const known = new Set([...Object.keys(tokens.light), ...Object.keys(tokens.shared), 'ac-width', 'ac-page-bg']);
     for (const m of styles.matchAll(/var\(--([a-z0-9-]+)/g)) expect(known.has(m[1]), m[1]).toBe(true);
+  });
+
+  it('a page can show what is behind the page card (--ac-page-bg), the page colour by default', () => {
+    expect(styles).toContain('background: var(--ac-page-bg, var(--bg));');
   });
 
   it('lets the confirm primary grow and wrap, stacking it above Cancel when the pair cannot share the row (D5 G4-3)', () => {

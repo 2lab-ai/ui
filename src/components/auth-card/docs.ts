@@ -121,7 +121,8 @@ export const doc: ComponentDoc = {
     {
       name: 'page',
       type: 'boolean attribute',
-      description: 'Fill the viewport and centre on the page colour (a whole sign-in page).',
+      description:
+        'Fill the viewport and centre on the page colour (a whole sign-in page). Set `--ac-page-bg: transparent` on the element to show what is behind it (a `<ui-greeble>` wall) instead (0.54.0).',
     },
     { name: 'busy', type: 'boolean (read-only)', description: 'A sign-in or a switch is on its way.' },
     {

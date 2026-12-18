@@ -1,6 +1,7 @@
 // After the lib build: dist/THIRD_PARTY_NOTICES.md — the MIT notices of code bundled into dist (Cuelume, in
 // dist/sound-cuelume.js) or ported from (Morphin UI's sound policy, in dist/sound.js and the elements; bencho.dev's
-// free blocks, in six elements; Libraries.dev, in the effects; Paper Shaders, in the liquid metal effect).
+// free blocks, in six elements; Libraries.dev, in the effects; Greeble Systems, in the greeble elements; Paper Shaders, in the
+// liquid metal effect).
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const read = (f) => readFileSync(new URL(`../licenses/${f}`, import.meta.url), 'utf8').trim();
@@ -48,6 +49,17 @@ reader is this library's own heuristic.
 
 \`\`\`
 ${read('librariesdev.LICENSE')}
+\`\`\`
+
+## Greeble Systems — https://labs.sntx.co/greeble-systems/
+
+The Greeble elements (\`ui-greeble\`, \`ui-greeble-instrument\`, \`ui-greeble-studio\`) are ported from Greeble
+Systems by Syntax Labs (its \`assets/main.js\` engine and \`assets/studio.js\` customize panel): the 32 instruments, the
+eight themes, the layout, the reactions and the panel's choices. The Labs page shell, its loader and its export dialog
+are not included.
+
+\`\`\`
+${read('greeble-systems.LICENSE')}
 \`\`\`
 
 ## Paper Shaders 0.0.80 — https://github.com/paper-design/shaders

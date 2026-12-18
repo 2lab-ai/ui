@@ -89,6 +89,9 @@ const slugs = [
   'voice-position',
   'mood',
   'mood-hud',
+  'greeble',
+  'greeble-instrument',
+  'greeble-studio',
 ];
 // Subpaths that register more than their own tag.
 const extra = {

@@ -57,6 +57,8 @@ const WIDE = new Set([
   'knowledge-pages',
   'mood',
   'mood-hud',
+  'greeble',
+  'greeble-studio',
 ]);
 
 function themeNow(): 'light' | 'dark' {
