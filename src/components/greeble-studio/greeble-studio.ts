@@ -3,6 +3,7 @@ import { define, UiElement } from '../../core/element';
 import { attrs, esc } from '../../core/html';
 import { rovingIndex } from '../../core/roving';
 import {
+  GREEBLE_COLOR_KEYS,
   GREEBLE_DEFAULT_CONFIG,
   GREEBLE_THEME_NAMES,
   GREEBLE_THEMES,
@@ -184,6 +185,77 @@ function diagram(key: GreebleStudioChoiceKey, i: number): string {
   return `<svg aria-hidden="true" viewBox="0 0 64 30" fill="currentColor">${cells}</svg>`;
 }
 
+/** The wall attributes the studio writes, by the config key each one carries. */
+const ATTR_OF: Partial<Record<keyof GreebleConfig, [attr: string, dataKey: string]>> = {
+  colorPreset: ['theme', 'theme'],
+  seed: ['seed', 'seed'],
+  greeblingDensity: ['density', 'density'],
+  panelSpacing: ['spacing', 'spacing'],
+  heroPanels: ['hero', 'hero'],
+  floatingDensity: ['floating', 'floating'],
+  glowIntensity: ['glow', 'glow'],
+  animationSpeed: ['speed', 'speed'],
+  interaction: ['interaction', 'interaction'],
+  idleScan: ['idle-scan', 'idleScan'],
+};
+const WALL_ATTRS = Object.values(ATTR_OF).map(([a]) => a);
+
+function diff(a: GreebleConfig, b: GreebleConfig): (keyof GreebleConfig)[] {
+  return (Object.keys(b) as (keyof GreebleConfig)[]).filter((k) => a[k] !== b[k]);
+}
+
+/**
+ * Write a change to a wall: only the attributes of the keys that changed (a `theme="auto"` wall keeps `auto` while
+ * its speed changes), the same keys in its `data` where it set them (data wins over attributes), and its single
+ * colours — the ones that differ from the theme's — in `data.colors`, so custom colours survive a step and come back
+ * on undo.
+ */
+export function applyGreebleChange(
+  target: HTMLElement & { data?: Record<string, unknown> },
+  config: GreebleConfig,
+  changed: readonly (keyof GreebleConfig)[],
+): void {
+  const values = greebleAttributes(config);
+  const dataValues: Record<string, unknown> = {
+    theme: config.colorPreset,
+    seed: config.seed,
+    density: config.greeblingDensity,
+    spacing: config.panelSpacing,
+    hero: config.heroPanels,
+    floating: config.floatingDensity,
+    glow: config.glowIntensity,
+    speed: config.animationSpeed,
+    interaction: config.interaction.toLowerCase(),
+    idleScan: config.idleScan,
+  };
+  const data = target.data && typeof target.data === 'object' ? target.data : undefined;
+  const nextData: Record<string, unknown> = { ...(data ?? {}) };
+  let touched = false;
+  for (const key of changed) {
+    const pair = ATTR_OF[key];
+    if (!pair) continue;
+    const [attr, dataKey] = pair;
+    if (target.getAttribute(attr) !== values[attr]) target.setAttribute(attr, values[attr]);
+    if (data && dataKey in data) {
+      nextData[dataKey] = dataValues[dataKey];
+      touched = true;
+    }
+  }
+  if (changed.some((k) => k === 'colorPreset' || (GREEBLE_COLOR_KEYS as readonly string[]).includes(k))) {
+    const base = GREEBLE_THEMES[config.colorPreset] ?? GREEBLE_THEMES.Default;
+    const custom: Record<string, string> = {};
+    for (const k of GREEBLE_COLOR_KEYS) if (config[k] !== base[k]) custom[k] = config[k];
+    if (Object.keys(custom).length) {
+      nextData.colors = custom;
+      touched = true;
+    } else if ('colors' in nextData) {
+      delete nextData.colors;
+      touched = true;
+    }
+  }
+  if (touched) target.data = nextData;
+}
+
 /** Anything with a `config` and a `data` — a `<ui-greeble>` (or an instrument). */
 type GreebleTarget = HTMLElement & { config?: GreebleConfig; data?: Record<string, unknown> };
 
@@ -204,7 +276,12 @@ export class UiGreebleStudio extends UiElement<GreebleStudioData> {
   }
 
   #config: GreebleConfig | null = null;
-  #previous: GreebleConfig | null = null;
+  #previous: {
+    config: GreebleConfig;
+    target: GreebleTarget | null;
+    attrs: Record<string, string | null> | null;
+    data: Record<string, unknown> | undefined;
+  } | null = null;
   #tab: GreebleStudioTab | null = null;
   #status = '';
   #fallback = '';
@@ -330,62 +407,36 @@ ${this.#fallback ? `<textarea class="fallback" readonly aria-label="${esc(s.copy
 </div>`;
   }
 
-  /** Apply `mutate` to the settings: emit `ui-change`, then (unless prevented) write them to the wall. */
+  /** Apply `mutate` to the settings: emit `ui-change`, then (unless prevented) write what changed to the wall. */
   #change(mutate: (c: GreebleConfig) => void, cause: GreebleStudioChangeDetail['cause'], event?: Event): boolean {
     const before = this.config;
     const next = { ...before };
     mutate(next);
     const config = greebleConfigOf(next);
-    const changed = (Object.keys(config) as (keyof GreebleConfig)[]).filter((k) => config[k] !== before[k]);
+    const changed = diff(before, config);
     if (!changed.length) return false;
     if (!this.emit<GreebleStudioChangeDetail>('ui-change', { config, changed, cause })) return false;
-    this.#previous = cause === 'undo' ? null : before;
+    const target = this.target;
+    // Undo puts the wall back as it was (its attributes and data — a `theme="auto"` wall is auto again), not as the
+    // settings it resolved to.
+    this.#previous = {
+      config: before,
+      target,
+      attrs: target ? Object.fromEntries(WALL_ATTRS.map((a) => [a, target.getAttribute(a)])) : null,
+      data: target?.data,
+    };
     this.#config = config;
-    this.#status = '';
-    this.#fallback = '';
-    this.#apply(config, changed);
-    this.sound(cause === 'toggle' ? 'toggle' : 'select', {}, event);
-    this.requestRender();
+    this.#done(cause, event);
+    if (target) applyGreebleChange(target, config, changed);
     return true;
   }
 
-  #apply(config: GreebleConfig, changed: (keyof GreebleConfig)[]): void {
-    const target = this.target;
-    if (!target) return;
-    const values = greebleAttributes(config);
-    for (const [k, v] of Object.entries(values)) if (target.getAttribute(k) !== v) target.setAttribute(k, v);
-    // Data wins over attributes on the wall: keep the keys it set in step, and drop single colours when a theme is picked.
-    const data = target.data;
-    if (data && typeof data === 'object') {
-      const keys: Record<string, unknown> = {
-        theme: config.colorPreset,
-        seed: config.seed,
-        density: config.greeblingDensity,
-        spacing: config.panelSpacing,
-        hero: config.heroPanels,
-        floating: config.floatingDensity,
-        glow: config.glowIntensity,
-        speed: config.animationSpeed,
-        interaction: config.interaction.toLowerCase(),
-        idleScan: config.idleScan,
-      };
-      const nextData: Record<string, unknown> = { ...data };
-      let touched = false;
-      for (const [k, v] of Object.entries(keys))
-        if (k in nextData) {
-          nextData[k] = v;
-          touched = true;
-        }
-      if (changed.includes('colorPreset') && 'colors' in nextData) {
-        delete nextData.colors;
-        touched = true;
-      }
-      if (nextData.config && typeof nextData.config === 'object') {
-        delete nextData.config;
-        touched = true;
-      }
-      if (touched) target.data = nextData;
-    }
+  #done(cause: GreebleStudioChangeDetail['cause'], event?: Event): void {
+    this.#status = '';
+    this.#fallback = '';
+    // A cue only for what the person did — never for shuffle() or undo() called by the page.
+    if (event) this.sound(cause === 'toggle' ? 'toggle' : 'select', {}, event);
+    this.requestRender();
   }
 
   /** A new layout in a random theme (upstream's Shuffle). Returns whether anything changed. */
@@ -403,9 +454,23 @@ ${this.#fallback ? `<textarea class="fallback" readonly aria-label="${esc(s.copy
 
   /** Back to the settings before the last change (one step). */
   undo(event?: Event): boolean {
-    const previous = this.#previous;
-    if (!previous) return false;
-    return this.#change((c) => Object.assign(c, previous), 'undo', event);
+    const prev = this.#previous;
+    if (!prev) return false;
+    const changed = diff(this.config, prev.config);
+    if (!this.emit<GreebleStudioChangeDetail>('ui-change', { config: prev.config, changed, cause: 'undo' }))
+      return false;
+    this.#previous = null;
+    this.#config = prev.config;
+    const target = prev.target;
+    if (target && target === this.target && prev.attrs) {
+      for (const [a, v] of Object.entries(prev.attrs)) {
+        if (v === null) target.removeAttribute(a);
+        else if (target.getAttribute(a) !== v) target.setAttribute(a, v);
+      }
+      if (target.data !== prev.data) target.data = prev.data;
+    }
+    this.#done('undo', event);
+    return true;
   }
 
   /** Copy the `<ui-greeble …>` markup of the current settings. Resolves true when it reached the clipboard. */

@@ -72,7 +72,7 @@ export const doc: ComponentDoc = {
       type: 'attribute / data.theme: "Default" | "Phosphor" | "Whiteout" | "Neon Night" | "Sodium" | "Signal Red" | "Lamp Amber" | "Ink and Paper" | "auto"',
       default: '"Default"',
       description:
-        'The palette. Any case or a slug (`neon-night`); upstream’s older names (`Cryo`, `Synthwave`, `Meltdown` …) map to their successors. `auto` follows the page (data-theme, data-design, the OS) live.',
+        'The palette. Any case or a slug (`neon-night`); upstream’s older names (`Cryo`, `Synthwave`, `Meltdown` …) map to their successors. `auto` is ink only and follows the page (data-theme, data-design, the OS) live: Whiteout on dark, Ink and Paper on light with its red and orange marks inked grey (`GREEBLE_AUTO_LIGHT_INKS`).',
     },
     {
       name: 'data.colors',

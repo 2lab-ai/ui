@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import '../greeble/greeble';
+import { soundSpy } from '../../sound/fixtures';
 import { GREEBLE_THEMES, greebleConfigOf } from '../greeble/engine/config';
 import { installFakeCanvas } from '../greeble/fixtures';
 import type { UiGreeble } from '../greeble/greeble';
@@ -84,7 +85,9 @@ describe('<ui-greeble-studio>', () => {
     expect(seen[0].changed).toContain('colorPreset');
     studio.renderNow();
     $(studio, '[data-act="undo"]').click();
-    expect(wall.getAttribute('theme')).toBe('Default');
+    // Undo puts the wall back exactly: it had no theme attribute, so it has none again (the default theme).
+    expect(wall.hasAttribute('theme')).toBe(false);
+    expect(wall.config.colorPreset).toBe('Default');
     studio.renderNow();
     expect($(studio, '[data-act="undo"]').disabled).toBe(true);
   });
@@ -197,5 +200,66 @@ describe('<ui-greeble-studio>', () => {
     $(studio, '[data-choice="heroPanels"][data-step="0"]').click();
     expect(seen).toHaveBeenCalledOnce();
     expect(studio.config.heroPanels).toBe(0);
+  });
+});
+
+describe('review findings (PR #116)', () => {
+  it('a step on a theme="auto" wall leaves it auto: only what changed is written', () => {
+    const { wall, studio } = setup();
+    wall.setAttribute('theme', 'auto');
+    wall.renderNow();
+    studio.renderNow();
+    $(studio, '[data-tab="motion"]').click();
+    $(studio, '[data-choice="animationSpeed"][data-step="0"]').click();
+    expect(wall.getAttribute('theme')).toBe('auto');
+    expect(wall.getAttribute('speed')).toBe('0.35');
+    expect(wall.hasAttribute('density')).toBe(false);
+  });
+
+  it('a wall’s own colours survive a step (an imported config, single colours) and come back on undo', () => {
+    const { wall, studio } = setup();
+    wall.data = { config: { colorPreset: 'Default', accentColor: '#22ccff' } };
+    wall.renderNow();
+    studio.renderNow();
+    $(studio, '[data-choice="glowIntensity"][data-step="0"]').click();
+    expect(wall.config).toMatchObject({ accentColor: '#22ccff', glowIntensity: 0.25 });
+
+    wall.data = { colors: { bgColor: '#101010' } };
+    wall.renderNow();
+    studio.renderNow();
+    $(studio, '[data-theme-name="Phosphor"]').click();
+    expect(wall.config.bgColor).toBe(GREEBLE_THEMES.Phosphor.bgColor);
+    studio.renderNow();
+    $(studio, '[data-act="undo"]').click();
+    expect(wall.config.bgColor).toBe('#101010');
+    expect(wall.config.colorPreset).toBe('Default');
+  });
+
+  it('undo puts a theme="auto" wall back to auto after a theme was picked', () => {
+    const { wall, studio } = setup();
+    wall.setAttribute('theme', 'auto');
+    wall.renderNow();
+    studio.renderNow();
+    $(studio, '[data-theme-name="Sodium"]').click();
+    expect(wall.getAttribute('theme')).toBe('Sodium');
+    studio.renderNow();
+    $(studio, '[data-act="undo"]').click();
+    expect(wall.getAttribute('theme')).toBe('auto');
+  });
+
+  it('shuffle() and undo() from code play no cue; a click does', async () => {
+    const spy = soundSpy();
+    try {
+      const { studio } = setup();
+      studio.shuffle();
+      studio.undo();
+      await spy.settle();
+      expect(spy.cues()).toEqual([]);
+      $(studio, '[data-theme-name="Sodium"]').click();
+      await spy.settle();
+      expect(spy.cues()).toEqual(['select']);
+    } finally {
+      spy.restore();
+    }
   });
 });

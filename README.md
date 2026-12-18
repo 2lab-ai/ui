@@ -111,7 +111,7 @@ hidden tab or while paused, a still wall under reduced motion, decorative unless
 
 | Effect | Tag | What it tells you |
 |---|---|---|
-| Greeble | `<ui-greeble>` | This is the operations room — a wall of gauges, radar, scopes, spectra, waterfalls and 25 more instruments laid out from a seed, behind your own content; hover lights the panels near the pointer, a click runs a calibration line its neighbours echo, an idle wave sweeps it; eight themes or `auto` (Whiteout on dark, Ink and Paper on light) |
+| Greeble | `<ui-greeble>` | This is the operations room — a wall of gauges, radar, scopes, spectra, waterfalls and 25 more instruments laid out from a seed, behind your own content; hover lights the panels near the pointer, a click runs a calibration line its neighbours echo, an idle wave sweeps it; eight themes or `auto`, ink only (Whiteout on dark, Ink and Paper with its red marks inked grey on light) |
 | Greeble Instrument | `<ui-greeble-instrument>` | One of the wall's 32 instruments on its own, from a 28 px status mark to a panel with its telemetry header and footer (`kind="radar"`, `"waterfall"` …) |
 | Greeble Studio | `<ui-greeble-studio>` | How the wall should look — the page's Customize panel (theme and glow; instrument size, large panels, spacing; speed, mouse, idle wave), Shuffle, Undo and Copy code, pointed at a wall with `for` |
 

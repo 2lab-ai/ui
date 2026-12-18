@@ -111,6 +111,15 @@ export function greebleAutoTheme(substrate: 'dark' | 'light'): string {
 }
 
 /**
+ * `auto` is ink only, for a page whose colour means something (the dashboard's status colours): Whiteout is already
+ * grey, and on light Ink and Paper's red live marks and orange hover tint are inked — a mid grey and a pale one.
+ */
+export const GREEBLE_AUTO_LIGHT_INKS: Readonly<{ accentColor: string; accentDim: string }> = Object.freeze({
+  accentColor: '#6b6b6b',
+  accentDim: '#b5b1a8',
+});
+
+/**
  * Resolve `data` over the attributes into a complete config (see `GreebleData`). `substrate` answers what `auto`
  * means here; a theme given explicitly replaces the colours of an imported `config`, single `colors` win over both.
  */
@@ -131,6 +140,7 @@ export function greebleOptions(
   if (theme) {
     for (const key of GREEBLE_COLOR_KEYS) delete merged[key];
     merged.colorPreset = theme;
+    if (auto && theme === 'Ink and Paper') Object.assign(merged, GREEBLE_THEMES[theme], GREEBLE_AUTO_LIGHT_INKS);
   }
   for (const [key, name, target] of KNOBS) {
     const v = d[key] ?? attr(name);
@@ -232,9 +242,10 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     if (typeof ResizeObserver === 'function') {
       this.#ro = new ResizeObserver((entries) => {
         const box = entries[entries.length - 1]?.contentRect;
-        if (box) this.#resize(box.width, box.height);
+        if (box) this.#scheduleResize(box.width, box.height);
       });
-      this.#ro.observe(this);
+      // The wall's own box (the host's padding box — what the canvas fills); before the first render, after it.
+      if (this.#box) this.#ro.observe(this.#box);
     }
     if (typeof IntersectionObserver === 'function') {
       this.#io = new IntersectionObserver((entries) => {
@@ -272,10 +283,12 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     this.addEventListener('pointerleave', this.#onRelease);
     this.addEventListener('pointercancel', this.#onRelease);
     this.addEventListener('click', this.#onClick);
+    window.addEventListener('blur', this.#onRelease);
   }
 
   override disconnectedCallback(): void {
     this.#stop();
+    this.#cancelResize();
     this.#ro?.disconnect();
     this.#io?.disconnect();
     this.#mo?.disconnect();
@@ -293,6 +306,7 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     this.removeEventListener('pointerleave', this.#onRelease);
     this.removeEventListener('pointercancel', this.#onRelease);
     this.removeEventListener('click', this.#onClick);
+    window.removeEventListener('blur', this.#onRelease);
     super.disconnectedCallback();
   }
 
@@ -314,6 +328,7 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
       this.#box = this.content.querySelector<HTMLElement>('.wall');
       this.#canvas = this.content.querySelector('canvas');
       if (this.#canvas) this.#wall = new GreebleWall(this.#canvas, { layout: this.layout() });
+      if (this.#box) this.#ro?.observe(this.#box);
     } else {
       for (const [k, v] of Object.entries(this.#a11y())) {
         if (v === null) this.#box.removeAttribute(k);
@@ -337,7 +352,8 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     }
     if (this.#isStill() || o.paused) this.#stop();
     else this.#start();
-    this.#draw(true);
+    // The plate is redrawn only when what it shows changed (the wall's own key); an unrelated render costs a frame.
+    this.#draw();
     this.updated();
   }
 
@@ -361,6 +377,43 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     return m === 'reduce' || (m === 'system' && this.#reduced);
   }
 
+  #resizeTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  #resizeFrame = 0;
+  #pending: [number, number] | null = null;
+
+  /**
+   * Size the wall to w × h. The first size applies at once; later ones wait for the box to settle (upstream: 120 ms,
+   * then a frame — a sidebar's transition rebuilds once, not every frame), the canvas stretching meanwhile.
+   */
+  #scheduleResize(w: number, h: number): void {
+    if (!this.#wall?.sized) {
+      this.#cancelResize();
+      this.#resize(w, h);
+      return;
+    }
+    this.#pending = [w, h];
+    this.#cancelResize(true);
+    this.#resizeTimer = setTimeout(() => {
+      this.#resizeTimer = 0;
+      const apply = () => {
+        this.#resizeFrame = 0;
+        const next = this.#pending;
+        this.#pending = null;
+        if (next) this.#resize(next[0], next[1]);
+      };
+      if (typeof requestAnimationFrame === 'function') this.#resizeFrame = requestAnimationFrame(apply);
+      else apply();
+    }, 120);
+  }
+
+  #cancelResize(keepPending = false): void {
+    if (this.#resizeTimer) clearTimeout(this.#resizeTimer);
+    if (this.#resizeFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.#resizeFrame);
+    this.#resizeTimer = 0;
+    this.#resizeFrame = 0;
+    if (!keepPending) this.#pending = null;
+  }
+
   #resize(w: number, h: number): void {
     const wall = this.#wall;
     if (!wall) return;
@@ -368,7 +421,7 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     const reveal = !this.#revealed && !this.#isStill();
     if (wall.resize(Math.round(w), Math.round(h), reveal)) {
       if (wall.panels.length) this.#revealed = true;
-      this.#draw(true);
+      this.#draw();
     }
   }
 
@@ -447,7 +500,6 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     if (!this.#canvas || event.composedPath()[0] !== this.#canvas) return;
     const point = this.#locate(event);
     if (point) this.#wall?.click(point, this.#isStill());
-    if (this.#isStill() || this.#opts?.paused) this.#draw(true);
   };
 
   // ── Page signals ───────────────────────────────────────────────────────────
@@ -473,7 +525,7 @@ export abstract class GreebleBase<D extends GreebleData = GreebleData> extends U
     if (document.hidden) this.#stop();
     else {
       this.#wall?.resume();
-      this.#draw(true);
+      this.#draw();
       this.#start();
     }
   };

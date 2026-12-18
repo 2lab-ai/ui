@@ -1,4 +1,5 @@
 export {
+  applyGreebleChange,
   GREEBLE_LICENSE_URL,
   GREEBLE_STUDIO_CHOICES,
   type GreebleStudioChangeDetail,

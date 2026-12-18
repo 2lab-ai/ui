@@ -36,6 +36,7 @@ export { type GreebleLayout, type GreebleReveal, greebleLayout, greebleMakePanel
 export { type GreebleRoles, greebleRoles } from './engine/paint';
 export { GREEBLE_PIXEL_BUDGET, type GreebleLayoutFn, GreebleWall } from './engine/wall';
 export {
+  GREEBLE_AUTO_LIGHT_INKS,
   GreebleBase,
   type GreebleData,
   type GreebleMotion,

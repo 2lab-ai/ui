@@ -21,7 +21,7 @@ import { bindGreebleSurface, greebleRoles } from './engine/paint';
 import { GreebleWall } from './engine/wall';
 import { type FakeContext, fakeContext, installFakeCanvas } from './fixtures';
 import './greeble';
-import { greebleAutoTheme, greebleOptions, type UiGreeble } from './greeble';
+import { GREEBLE_AUTO_LIGHT_INKS, greebleAutoTheme, greebleOptions, type UiGreeble } from './greeble';
 
 const NO_REVEAL = { revealStartAt: -500, revealDurationMs: 90, revealStepMs: 6, maxRevealTotalMs: 350 };
 
@@ -160,6 +160,21 @@ describe('options (attributes and data)', () => {
     expect(greebleOptions({}, attr({ theme: 'AUTO' }), () => 'light').config.colorPreset).toBe('Ink and Paper');
     expect(greebleOptions({ theme: 'auto' }, attr({})).auto).toBe(true);
     expect(greebleAutoTheme('light')).toBe('Ink and Paper');
+  });
+
+  it('`auto` is ink only: on light the paper’s red and orange marks are inked grey; a single colour still wins', () => {
+    const light = greebleOptions({ theme: 'auto' }, attr({}), () => 'light').config;
+    expect(light).toMatchObject({ ...GREEBLE_AUTO_LIGHT_INKS, bgColor: GREEBLE_THEMES['Ink and Paper'].bgColor });
+    for (const k of ['accentColor', 'accentDim'] as const) {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(light[k].slice(i, i + 2), 16));
+      expect(Math.max(r, g, b) - Math.min(r, g, b), k).toBeLessThan(16);
+    }
+    expect(greebleOptions({ theme: 'Ink and Paper' }, attr({})).config.accentColor).toBe('#cd4d4c');
+    expect(
+      greebleOptions({ theme: 'auto', colors: { accentColor: '#112233' } }, attr({}), () => 'light').config.accentColor,
+    ).toBe('#112233');
+    const dark = greebleOptions({ theme: 'auto' }, attr({}), () => 'dark').config;
+    expect(dark.accentColor).toBe(GREEBLE_THEMES.Whiteout.accentColor);
   });
 
   it('an imported config keeps its colours unless a theme is given; single colours win over both', () => {
@@ -492,5 +507,54 @@ describe('<ui-greeble>', () => {
     el.renderNow();
     expect(el.config.colorPreset).toBe('Whiteout');
     document.documentElement.removeAttribute('data-theme');
+  });
+});
+
+describe('resize (review findings, PR #116)', () => {
+  it('watches the wall’s own box, sizes at once the first time, then waits for the box to settle', () => {
+    vi.useFakeTimers();
+    const seen: Element[] = [];
+    let fire: (w: number, h: number) => void = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: (e: { contentRect: { width: number; height: number } }[]) => void) {
+          fire = (width, height) => cb([{ contentRect: { width, height } }]);
+        }
+        observe(el: Element) {
+          seen.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    try {
+      const el = document.createElement('ui-greeble');
+      el.setAttribute('motion', 'reduce');
+      el.style.padding = '48px 24px';
+      document.body.append(el);
+      el.renderNow();
+      expect(seen).toContain(el.shadowRoot!.querySelector('.wall'));
+      expect(seen).not.toContain(el);
+      fire(600, 300);
+      expect(el.wall!.W).toBe(600);
+      fire(700, 300);
+      fire(800, 320);
+      expect(el.wall!.W).toBe(600);
+      vi.advanceTimersByTime(119);
+      expect(el.wall!.W).toBe(600);
+      vi.advanceTimersByTime(1);
+      expect([el.wall!.W, el.wall!.H]).toEqual([800, 320]);
+      fire(900, 320);
+      el.remove();
+      vi.advanceTimersByTime(500);
+      expect(el.wall!.W).toBe(800);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
