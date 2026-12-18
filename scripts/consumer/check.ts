@@ -62,6 +62,9 @@ import {
   UiGoalCard,
 } from '@2lab.ai/ui/goal-card';
 import { UiGooey, UiGooeyItem } from '@2lab.ai/ui/gooey';
+import { type GreebleConfig, greebleConfigOf, UiGreeble } from '@2lab.ai/ui/greeble';
+import { type GreebleInstrumentKind, greebleInstrumentKind, UiGreebleInstrument } from '@2lab.ai/ui/greeble-instrument';
+import { greebleMarkup, UiGreebleStudio } from '@2lab.ai/ui/greeble-studio';
 import { type HovercardDetail, hovercardDelay, UiHovercard } from '@2lab.ai/ui/hovercard';
 import { type IconName, icon } from '@2lab.ai/ui/icons';
 import { compareText, type ImageCompareData, UiImageCompare } from '@2lab.ai/ui/image-compare';
@@ -296,6 +299,14 @@ const goalMove: GoalMoveDetail = { id: 'q1', from: 0, to: 1, order: goalQueueMov
 const goalEdit: GoalEditDetail = { id: 'q1', objective: 'Audit contrast' };
 const goalDrop: number = goalDropIndex([10, 40], 0, 50);
 const composerFolded: boolean = composerEl.collapsed;
+// 0.54.0: Greeble Systems — the instrument wall, one instrument, the customize panel.
+const greebleFx: HTMLElementTagNameMap['ui-greeble'] = document.createElement('ui-greeble');
+const greebleInstrumentFx: HTMLElementTagNameMap['ui-greeble-instrument'] =
+  document.createElement('ui-greeble-instrument');
+const greebleStudioFx: HTMLElementTagNameMap['ui-greeble-studio'] = document.createElement('ui-greeble-studio');
+const greebleCfg: GreebleConfig = greebleConfigOf({ colorPreset: 'Whiteout', seed: 42 });
+const greebleKind: GreebleInstrumentKind = greebleInstrumentKind('radar');
+const greebleCode: string = greebleMarkup(greebleCfg);
 // 0.49.0: mood recognition (a heuristic reader, no model) and its HUD.
 const moodFx: HTMLElementTagNameMap['ui-mood'] = document.createElement('ui-mood');
 const moodHudFx: HTMLElementTagNameMap['ui-mood-hud'] = document.createElement('ui-mood-hud');
@@ -323,6 +334,9 @@ const thinkingOrbFx: HTMLElementTagNameMap['ui-thinking-orb'] = document.createE
 const borderBeamFx: HTMLElementTagNameMap['ui-border-beam'] = document.createElement('ui-border-beam');
 const distortionWaveFx: HTMLElementTagNameMap['ui-distortion-wave'] = document.createElement('ui-distortion-wave');
 const classes = [
+  UiGreeble,
+  UiGreebleInstrument,
+  UiGreebleStudio,
   UiMood,
   UiMoodHud,
   UiVoicePosition,
@@ -574,4 +588,9 @@ console.log(
   moodReader.running,
   moodShake,
   moodHudName,
+  greebleFx.tagName,
+  greebleInstrumentFx.tagName,
+  greebleStudioFx.tagName,
+  greebleKind,
+  greebleCode,
 );

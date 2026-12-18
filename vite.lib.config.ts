@@ -78,6 +78,9 @@ const COMPONENTS = [
   'voice-position',
   'mood',
   'mood-hud',
+  'greeble',
+  'greeble-instrument',
+  'greeble-studio',
 ];
 /**
  * `@2lab.ai/ui/server` is not here: vite.server.config.ts builds it (ESM + CommonJS, self-contained) into the same

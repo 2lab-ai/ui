@@ -7,7 +7,7 @@ export const styles = `
 .ac { display: flex; flex-direction: column; align-items: center; gap: 16px; box-sizing: border-box; width: 100%;
   margin: 0 auto; color: var(--ib-text); }
 :host([page]) .ac { min-height: 100dvh; justify-content: center; padding: max(24px, env(safe-area-inset-top)) 16px
-  max(24px, env(safe-area-inset-bottom)); background: var(--bg); }
+  max(24px, env(safe-area-inset-bottom)); background: var(--ac-page-bg, var(--bg)); }
 .ac-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--ib-text); text-decoration: none;
   font-size: 15px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; border-radius: 8px; }
 .ac-mark { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px;
