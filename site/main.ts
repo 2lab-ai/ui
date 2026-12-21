@@ -11,6 +11,7 @@ import { iconsPage, kitPage, wireKit } from './foundations';
 import { describePage } from './metadata';
 import { setSiteSound, soundButton, soundNow, soundPage, startSiteSound, wireSoundPage } from './sound';
 import { looksCollapsed, THUMB_CARD_W, THUMB_W, thumbFit } from './thumb-fit';
+import { setAnalyticsEnabled } from './analytics';
 
 const app = document.getElementById('app')!;
 const esc = (s: unknown) =>
@@ -402,6 +403,7 @@ function route(): void {
     description = '';
   }
   describePage(path, description);
+  setAnalyticsEnabled(Boolean(description), path);
   app.innerHTML = shell(path, body);
   // Pre-render the documentation, leaving live examples and controls to the browser.
   if (import.meta.env.SSR) return;
