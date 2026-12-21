@@ -9,13 +9,15 @@ it('clears only the missing-page directive on return to a public guide', () => {
     ...page.content.querySelectorAll('title, meta, link[rel="canonical"], script[type="application/ld+json"]'),
   );
   document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="max-image-preview:large">');
-  describePage('/docs/missing', '');
+  expect(describePage('/docs/missing', '', 'Page not found — 2lab/ui')).toBeNull();
   expect(document.querySelector('meta[name="robots"][content="noindex"]')).not.toBeNull();
   expect(document.querySelector('link[rel="canonical"][href]')).toBeNull();
 
-  document.title = 'Sound — 2lab/ui';
   const summary = 'Include the closing </script> tag.';
-  describePage('/docs/sound', summary);
+  expect(describePage('/docs/sound', summary, 'Sound — 2lab/ui')).toEqual({
+    url: 'https://www.2lab.ai/ui/docs/sound',
+    title: 'Sound — 2lab/ui',
+  });
   expect(document.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('max-image-preview:large');
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
