@@ -18,7 +18,6 @@ const parse = (file) => parser.parseFromString(read(file), 'text/html');
 const home = parse('index.html');
 for (const el of home.querySelectorAll('link[rel="stylesheet"], script[src]')) {
   const path = el.getAttribute('href') || el.getAttribute('src');
-  if (path === 'https://www.googletagmanager.com/gtag/js?id=G-R7C8CHD45C') continue;
   assert.ok(path.startsWith(`${base}/`) && existsSync(join('site-dist', path)), `Missing asset ${path}`);
 }
 assert.ok(home.querySelector('main h1')?.textContent.includes('Agent UI'), 'No introduction without JavaScript');
@@ -53,12 +52,11 @@ for (const page of [base, ...pages]) {
   assert.ok(description && doc.title, `Missing page metadata on ${page}`);
   const schema = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
   assert.doesNotMatch(doc.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '', /\bnoindex\b/i, page);
-  const gaLoaders = doc.querySelectorAll('script[data-ga4="loader"]');
-  const gaConfigs = doc.querySelectorAll('script[data-ga4="config"]');
-  assert.equal(gaLoaders.length, 1, `Expected one GA4 loader on ${page}`);
-  assert.equal(gaConfigs.length, 1, `Expected one GA4 config on ${page}`);
-  assert.equal(gaLoaders[0].getAttribute('src'), 'https://www.googletagmanager.com/gtag/js?id=G-R7C8CHD45C');
-  assert.match(gaConfigs[0].textContent ?? '', /G-R7C8CHD45C/);
+  // The same pre-rendered files are served on preview domains.
+  assert.equal(doc.querySelectorAll('script[data-ga4], script[src^="https:"], script[src^="//"]').length, 0, page);
+  for (const script of doc.querySelectorAll('script')) {
+    assert.doesNotMatch(script.textContent, /googletagmanager|\bgtag\s*\(/, page);
+  }
   assert.equal(schema.url, url);
   assert.equal(schema.description, description);
   if (path.startsWith('/components/')) {
@@ -94,19 +92,96 @@ const { document, location, customElements, HTMLElement, history, MutationObserv
 Object.assign(globalThis, { window, document, location, customElements, HTMLElement, history, MutationObserver });
 document.write(read('docs/icons.html'));
 const entry = document.querySelector('script[type="module"][src]').getAttribute('src');
+const id = process.env.VITE_GA_MEASUREMENT_ID ?? 'G-R7C8CHD45C';
+const disabled = `ga-disable-${id}`;
+const loader = () => document.querySelector('script[data-ga4="loader"]');
+const commands = () => Array.from(window.dataLayer ?? [], (args) => Array.from(args));
+const views = () => commands().filter(([command, action]) => command === 'event' && action === 'page_view');
+function visit(url) {
+  window.happyDOM.setURL(url);
+  window.dispatchEvent(new window.PopStateEvent('popstate'));
+}
+function untracked(url) {
+  assert.equal(loader(), null, url);
+  assert.deepEqual(commands(), [], url);
+}
+
+// Serve the real built client with a stale, public HTML shell on a preview domain.
+window.happyDOM.setURL(`https://ui-preview.vercel.app${base}/docs/icons`);
+Object.defineProperty(document, 'referrer', { value: 'https://news.example/path?token=secret#secret' });
 await import(pathToFileURL(join('site-dist', entry)).href);
 checkButtons(document, icons, false);
+untracked(location.href);
 document.querySelector(`aside a[href="${base}/docs/sound"]`).click();
 checkButtons(document, cues, false);
-document.querySelector(`aside a[href="${base}/docs/icons"]`).click();
-checkButtons(document, icons, false);
-history.replaceState(null, '', `${base}/private-check`);
-window.dispatchEvent(new window.PopStateEvent('popstate'));
-assert.ok(document.querySelector('meta[name="robots"][content="noindex"]'));
-assert.equal(document.querySelectorAll('script[data-ga4]').length, 0, 'No GA4 tags on noindex routes');
-history.replaceState(null, '', `${base}/docs/icons`);
-window.dispatchEvent(new window.PopStateEvent('popstate'));
-assert.equal(document.querySelectorAll('script[data-ga4="loader"]').length, 1, 'GA4 loader returns on public routes');
-assert.equal(document.querySelectorAll('script[data-ga4="config"]').length, 1, 'GA4 config returns on public routes');
+untracked(location.href);
+for (const url of [
+  'http://localhost:5173/ui/docs/icons',
+  'https://www.2lab.ai.example/ui/docs/icons',
+  'https://2lab.ai/ui/docs/icons',
+  'http://www.2lab.ai/ui/docs/icons',
+  'https://www.2lab.ai/docs/icons',
+  `${canonical}/docs/unknown`,
+  `${canonical}/components/unknown`,
+  `${canonical}/private-check`,
+  `${canonical}/lib/index.js`,
+]) {
+  visit(url);
+  untracked(url);
+}
+if (base === '/ui' && /^G-[A-Z0-9]+$/.test(id)) {
+  const iconsUrl = `${canonical}/docs/icons`;
+  document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="follow, NOINDEX" id="opt-out">');
+  visit(iconsUrl);
+  untracked(iconsUrl);
+  document.getElementById('opt-out').remove();
+  window[disabled] = true;
+  visit(iconsUrl);
+  untracked(iconsUrl);
+  window[disabled] = false;
+  visit(`${iconsUrl}?token=secret#secret`);
+  checkButtons(document, icons, false);
+  const tag = loader();
+  assert.equal(tag?.src, `https://www.googletagmanager.com/gtag/js?id=${id}`);
+  assert.equal(tag.referrerPolicy, 'no-referrer');
+  assert.deepEqual(views(), [
+    [
+      'event',
+      'page_view',
+      {
+        page_location: iconsUrl,
+        page_title: 'Icons — 2lab/ui',
+        page_referrer: 'https://news.example',
+        send_to: id,
+      },
+    ],
+  ]);
+  assert.deepEqual(
+    commands().map(([name]) => name),
+    ['js', 'set', 'config', 'event'],
+  );
+  document.querySelector('#theme').click();
+  visit(`${iconsUrl}?other=secret`);
+  assert.equal(views().length, 1, 'UI updates and query changes are not page views');
+  document.querySelector('aside a[href="/ui/docs/sound"]').click();
+  checkButtons(document, cues, false);
+  assert.equal(views()[1][2].page_location, `${canonical}/docs/sound`);
+  assert.equal(views()[1][2].page_referrer, '');
+  visit(`${canonical}/private-check?token=secret`);
+  assert.ok(document.querySelector('meta[name="robots"][content="noindex"]'));
+  assert.equal(window[disabled], true, 'Pause collection on unknown routes');
+  assert.equal(views().length, 2);
+  visit(`${canonical}/docs/sound`);
+  assert.equal(window[disabled], false);
+  assert.equal(views().length, 3, 'Returning from an unknown route is a fresh visit');
+  assert.equal(loader(), tag, 'Keep the same script across navigation');
+  assert.equal(document.querySelectorAll('script[data-ga4]').length, 1);
+  assert.deepEqual(
+    commands().filter(([name]) => name === 'config'),
+    [['config', id, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false }]],
+  );
+  assert.doesNotMatch(JSON.stringify(commands()), /secret|private-check|news\.example\/path/);
+  console.log('check-site: one sanitized GA4 view per public navigation, no preview or noindex collection');
+}
 await window.happyDOM.close();
 console.log('check-site: icon and sound buttons skip Tab in static HTML and work after startup and navigation');
