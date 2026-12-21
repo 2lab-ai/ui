@@ -18,6 +18,7 @@ const parse = (file) => parser.parseFromString(read(file), 'text/html');
 const home = parse('index.html');
 for (const el of home.querySelectorAll('link[rel="stylesheet"], script[src]')) {
   const path = el.getAttribute('href') || el.getAttribute('src');
+  if (path === 'https://www.googletagmanager.com/gtag/js?id=G-R7C8CHD45C') continue;
   assert.ok(path.startsWith(`${base}/`) && existsSync(join('site-dist', path)), `Missing asset ${path}`);
 }
 assert.ok(home.querySelector('main h1')?.textContent.includes('Agent UI'), 'No introduction without JavaScript');
@@ -52,6 +53,12 @@ for (const page of [base, ...pages]) {
   assert.ok(description && doc.title, `Missing page metadata on ${page}`);
   const schema = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
   assert.doesNotMatch(doc.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '', /\bnoindex\b/i, page);
+  const gaLoaders = doc.querySelectorAll('script[data-ga4="loader"]');
+  const gaConfigs = doc.querySelectorAll('script[data-ga4="config"]');
+  assert.equal(gaLoaders.length, 1, `Expected one GA4 loader on ${page}`);
+  assert.equal(gaConfigs.length, 1, `Expected one GA4 config on ${page}`);
+  assert.equal(gaLoaders[0].getAttribute('src'), 'https://www.googletagmanager.com/gtag/js?id=G-R7C8CHD45C');
+  assert.match(gaConfigs[0].textContent ?? '', /G-R7C8CHD45C/);
   assert.equal(schema.url, url);
   assert.equal(schema.description, description);
   if (path.startsWith('/components/')) {
@@ -93,5 +100,13 @@ document.querySelector(`aside a[href="${base}/docs/sound"]`).click();
 checkButtons(document, cues, false);
 document.querySelector(`aside a[href="${base}/docs/icons"]`).click();
 checkButtons(document, icons, false);
+history.replaceState(null, '', `${base}/private-check`);
+window.dispatchEvent(new window.PopStateEvent('popstate'));
+assert.ok(document.querySelector('meta[name="robots"][content="noindex"]'));
+assert.equal(document.querySelectorAll('script[data-ga4]').length, 0, 'No GA4 tags on noindex routes');
+history.replaceState(null, '', `${base}/docs/icons`);
+window.dispatchEvent(new window.PopStateEvent('popstate'));
+assert.equal(document.querySelectorAll('script[data-ga4="loader"]').length, 1, 'GA4 loader returns on public routes');
+assert.equal(document.querySelectorAll('script[data-ga4="config"]').length, 1, 'GA4 config returns on public routes');
 await window.happyDOM.close();
 console.log('check-site: icon and sound buttons skip Tab in static HTML and work after startup and navigation');
