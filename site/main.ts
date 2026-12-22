@@ -6,16 +6,12 @@ import { icon } from '@2lab.ai/ui/icons/icons';
 import { kitCss } from '@2lab.ai/ui/kit/kit';
 import { playSound } from '@2lab.ai/ui/sound/sound';
 import pkg from '../package.json';
+import { trackDocsPage } from './analytics';
 import { designsPage, mountDesignExample } from './designs';
 import { iconsPage, kitPage, wireKit } from './foundations';
+import { describePage } from './metadata';
 import { setSiteSound, soundButton, soundNow, soundPage, startSiteSound, wireSoundPage } from './sound';
 import { looksCollapsed, THUMB_CARD_W, THUMB_W, thumbFit } from './thumb-fit';
-import './style.css';
-
-// Page-level component tokens (each preview stage switches with data-theme) and the light-DOM kit the demos use.
-const tok = document.createElement('style');
-tok.textContent = `${tokensCss}\n${kitCss}`;
-document.head.append(tok);
 
 const app = document.getElementById('app')!;
 const esc = (s: unknown) =>
@@ -30,7 +26,22 @@ const esc = (s: unknown) =>
  * asset goes through `at()`, and the router reads paths with the base taken off, so the same build works under any base.
  */
 const BASE = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
-const at = (path: string): string => `${BASE}${path.replace(/^\/+/, '')}`;
+const at = (path: string): string => (path === '/' ? BASE.slice(0, -1) || '/' : `${BASE}${path.replace(/^\/+/, '')}`);
+
+// The published library already ships both stylesheets. Link them once instead of inlining a copy on every page.
+if (import.meta.env.SSR) {
+  for (const file of ['lib/tokens.css', 'lib/ui-kit.css']) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.setAttribute('href', at(file));
+    document.head.append(link);
+  }
+} else if (import.meta.env.DEV) {
+  const tok = document.createElement('style');
+  tok.textContent = `${tokensCss}\n${kitCss}`;
+  document.head.append(tok);
+}
+
 /** The site path of a location (`/ui/components/meter` → `/components/meter`; the base itself → `/`). */
 function sitePath(pathname: string): string {
   const root = BASE.replace(/\/+$/, '');
@@ -194,7 +205,7 @@ function componentPage(d: ComponentDoc): string {
         <button class="icon-btn" id="replay" aria-label="Replay example">${ICON.replay}</button>
       </div>
     </div>
-    <div class="pv-stage" id="stage" data-theme="${themeNow()}"><div class="pv-frame${WIDE.has(d.slug) ? ' wide' : ''}" id="frame"></div></div>
+    <div class="pv-stage" id="stage" data-theme="${themeNow()}" style="min-height:${d.demos[0]?.height ?? 420}px"><div class="pv-frame${WIDE.has(d.slug) ? ' wide' : ''}" id="frame"></div></div>
     <div class="pv-note" id="note"></div>
   </section>
   <p class="desc" style="margin-top:22px">${esc(d.description)}</p>
@@ -338,40 +349,65 @@ function route(): void {
   const path = sitePath(location.pathname);
   current = null;
   let body: string;
-  let active = path;
-  const m = path.match(/^\/components\/([a-z-]+)$/);
+  let title: string;
+  let description: string;
+  const m = path.match(/^\/components\/([a-z0-9-]+)$/);
   const doc = m ? docBySlug(m[1]) : undefined;
   if (doc) {
     body = componentPage(doc);
     current = { doc, demo: doc.demos[0] };
-    document.title = `${doc.name} — 2lab/ui`;
+    title = `${doc.name} · ${doc.tag} — 2lab/ui`;
+    description = doc.summary;
   } else if (path === '/components') {
     body = componentsPage();
-    document.title = 'Components — 2lab/ui';
+    title = 'Components — 2lab/ui';
+    description =
+      'Browse the Web Components in @2lab.ai/ui. Each reference includes examples, properties, events, keyboard controls and accessibility notes.';
   } else if (path === '/docs/installation') {
     body = installPage();
-    document.title = 'Installation — 2lab/ui';
+    title = 'Installation — 2lab/ui';
+    description =
+      'Install @2lab.ai/ui with npm or use a script tag. Import a single Web Component, add the CSS kit and listen for events in plain HTML or a framework.';
   } else if (path === '/docs/theming') {
     body = themingPage();
-    document.title = 'Theming — 2lab/ui';
+    title = 'Theming — 2lab/ui';
+    description =
+      'Use light, dark or monochrome themes with @2lab.ai/ui. Set a theme per element or customize colors across a page with CSS variables.';
   } else if (path === '/docs/designs') {
     body = designsPage(codeBlock);
-    document.title = 'Designs — 2lab/ui';
+    title = 'Designs — 2lab/ui';
+    description =
+      'Apply a design to all @2lab.ai/ui components and CSS classes. See how the Modern Mono dashboard uses shared tokens for charts, navigation and task lists.';
   } else if (path === '/docs/icons') {
     body = iconsPage(codeBlock);
-    document.title = 'Icons — 2lab/ui';
+    title = 'Icons — 2lab/ui';
+    description =
+      'Use icon(name) to add an SVG icon to your interface. Browse the 2lab/ui icon library, set sizes and provide accessible labels.';
   } else if (path === '/docs/kit') {
     body = kitPage(codeBlock);
-    document.title = 'UI kit — 2lab/ui';
+    title = 'UI kit — 2lab/ui';
+    description =
+      'Style buttons, chips, status indicators, fields and cards with the light DOM classes in @2lab.ai/ui/ui-kit.css. See examples for light and dark themes.';
   } else if (path === '/docs/sound') {
     body = soundPage(codeBlock);
-    document.title = 'Sound — 2lab/ui';
-  } else {
+    title = 'Sound — 2lab/ui';
+    description =
+      'Add opt-in interface sounds with @2lab.ai/ui and Web Audio. Choose a cue, save the user’s preference and connect your own controls or player.';
+  } else if (path === '/') {
     body = homePage();
-    active = '/';
-    document.title = '2lab/ui — Agent UI components';
+    title = '2lab/ui — Agent UI components';
+    description =
+      'Web Components for AI agent dashboards, from approvals and conversations to task plans and context windows. No runtime dependencies.';
+  } else {
+    title = 'Page not found — 2lab/ui';
+    body = `<h1>Page not found</h1><p><a href="${at('components')}" data-link>Browse components</a></p>`;
+    description = '';
   }
-  app.innerHTML = shell(active, body);
+  const page = describePage(path, description, title);
+  app.innerHTML = shell(path, body);
+  // Pre-render the documentation, leaving live examples and controls to the browser.
+  if (import.meta.env.SSR) return;
+  trackDocsPage(page);
   document.body.classList.remove('nav-open');
   if (current) mountDemo();
   else if (path === '/docs/kit') wireKit(app);
@@ -469,5 +505,5 @@ document.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('popstate', route);
-startSiteSound();
+if (!import.meta.env.SSR) startSiteSound();
 route();
